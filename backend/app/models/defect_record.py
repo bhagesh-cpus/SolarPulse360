@@ -25,9 +25,13 @@ class DefectRecord(Base):
 
     status = Column(String(30), nullable=False)
 
+    # ImageKit image URL
+    image_url = Column(String(1000), nullable=True)
+
     reported_at = Column(
         DateTime(timezone=True),
         server_default=func.now()
     )
+
 
 

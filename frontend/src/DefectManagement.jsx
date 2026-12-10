@@ -2,14 +2,16 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import {
-  AlertTriangle,
   Plus,
   RefreshCw,
   Search,
-  Eye,
   X,
-  ClipboardList,
   Save,
+  ImagePlus,
+  Upload,
+  Trash2,
+  Eye,
+  AlertTriangle,
 } from "lucide-react";
 import "./DefectManagement.css";
 
@@ -23,11 +25,20 @@ const initialForm = {
   status: "Open",
 };
 
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+
+const ALLOWED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
+
 function DefectManagement() {
   const [defects, setDefects] = useState([]);
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [search, setSearch] = useState("");
@@ -35,6 +46,16 @@ function DefectManagement() {
   const [selectedDefect, setSelectedDefect] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(initialForm);
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
 
   const loadData = async () => {
     try {
@@ -58,6 +79,20 @@ function DefectManagement() {
   useEffect(() => {
     loadData();
   }, []);
+
+  const resetImage = () => {
+    setImageFile(null);
+    setImagePreview("");
+  };
+
+  const closeForm = () => {
+    if (saving) return;
+
+    setShowForm(false);
+    setForm(initialForm);
+    resetImage();
+    setError("");
+  };
 
   const getBatchNumber = (batchId) => {
     const batch = batches.find(
@@ -141,8 +176,32 @@ function DefectManagement() {
 
     setForm((previous) => ({
       ...previous,
-      [name]: name === "defect_quantity" ? value : value,
+      [name]: value,
     }));
+  };
+
+  const handleImageChange = (event) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    setError("");
+    setSuccess("");
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setError("Only JPG, PNG and WEBP images are allowed.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      setError("Image size must not exceed 5 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
   };
 
   const handleCreateDefect = async (event) => {
@@ -172,30 +231,80 @@ function DefectManagement() {
       return;
     }
 
-    const payload = {
-      batch_id: Number(form.batch_id),
-      defect_type: form.defect_type.trim(),
-      defect_quantity: quantity,
-      severity: form.severity,
-      root_cause: form.root_cause.trim(),
-      corrective_action: form.corrective_action.trim(),
-      status: form.status,
-    };
-
     try {
       setSaving(true);
+
+      let imageUrl = null;
+
+      if (imageFile) {
+        const uploadResult = await api.uploadDefectImage(imageFile);
+        imageUrl = uploadResult.image_url;
+
+        if (!imageUrl) {
+          throw new Error("Image upload did not return an image URL.");
+        }
+      }
+
+      const payload = {
+        batch_id: Number(form.batch_id),
+        defect_type: form.defect_type.trim(),
+        defect_quantity: quantity,
+        severity: form.severity,
+        root_cause: form.root_cause.trim(),
+        corrective_action: form.corrective_action.trim(),
+        status: form.status,
+        image_url: imageUrl,
+      };
 
       await api.createDefectRecord(payload);
 
       setForm(initialForm);
+      resetImage();
       setShowForm(false);
-      setSuccess("Defect record created successfully.");
+      setSuccess("Defect record and photo saved successfully.");
 
       await loadData();
     } catch (err) {
       setError(err.message || "Unable to create defect record.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  // DELETE DEFECT
+  const handleDeleteDefect = async (defect) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to permanently delete defect DF-${String(
+        defect.id
+      ).padStart(4, "0")}? This action cannot be undone.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(defect.id);
+      setError("");
+      setSuccess("");
+
+      await api.deleteDefectRecord(defect.id);
+
+      setDefects((previous) =>
+        previous.filter((item) => item.id !== defect.id)
+      );
+
+      if (selectedDefect?.id === defect.id) {
+        setSelectedDefect(null);
+      }
+
+      setSuccess(
+        `Defect DF-${String(defect.id).padStart(4, "0")} deleted successfully.`
+      );
+
+      await loadData();
+    } catch (err) {
+      setError(err.message || "Unable to delete defect record.");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -357,12 +466,27 @@ function DefectManagement() {
                       </span>
                     </td>
                     <td>
-                      <button
-                        className="dm-view-button"
-                        onClick={() => setSelectedDefect(defect)}
-                      >
-                        View Details
-                      </button>
+                      <div className="dm-row-actions">
+                        <button
+                          type="button"
+                          className="dm-view-button"
+                          onClick={() => setSelectedDefect(defect)}
+                        >
+                          <Eye size={14} />
+                          View
+                        </button>
+
+                        <button
+                          type="button"
+                          className="dm-delete-button"
+                          onClick={() => handleDeleteDefect(defect)}
+                          disabled={deletingId === defect.id}
+                          title="Delete defect"
+                        >
+                          <Trash2 size={14} />
+                          {deletingId === defect.id ? "Deleting..." : "Delete"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -375,7 +499,7 @@ function DefectManagement() {
       {showForm && (
         <div
           className="dm-modal-backdrop"
-          onClick={() => !saving && setShowForm(false)}
+          onClick={closeForm}
         >
           <div
             className="dm-modal dm-create-modal"
@@ -389,7 +513,7 @@ function DefectManagement() {
 
               <button
                 type="button"
-                onClick={() => setShowForm(false)}
+                onClick={closeForm}
                 disabled={saving}
               >
                 <X size={19} />
@@ -492,13 +616,59 @@ function DefectManagement() {
                     required
                   />
                 </label>
+
+                <div className="dm-form-full dm-image-upload">
+                  <span className="dm-image-label">
+                    Defect Photo (Optional)
+                  </span>
+
+                  <label className="dm-upload-area">
+                    <ImagePlus size={25} />
+                    <strong>Select defect photo</strong>
+                    <span>JPG, PNG or WEBP · Maximum 5 MB</span>
+
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleImageChange}
+                      disabled={saving}
+                    />
+                  </label>
+
+                  {imagePreview && (
+                    <div className="dm-image-preview">
+                      <img
+                        src={imagePreview}
+                        alt="Selected defect preview"
+                      />
+
+                      <div className="dm-image-preview-info">
+                        <strong>{imageFile?.name}</strong>
+                        <span>
+                          {imageFile
+                            ? `${(imageFile.size / 1024).toFixed(1)} KB`
+                            : ""}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={resetImage}
+                          disabled={saving}
+                        >
+                          <X size={14} />
+                          Remove photo
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="dm-form-actions">
                 <button
                   type="button"
                   className="dm-cancel-button"
-                  onClick={() => setShowForm(false)}
+                  onClick={closeForm}
                   disabled={saving}
                 >
                   Cancel
@@ -509,8 +679,17 @@ function DefectManagement() {
                   className="dm-save-button"
                   disabled={saving || batches.length === 0}
                 >
-                  <Save size={16} />
-                  {saving ? "Saving..." : "Save Defect"}
+                  {saving ? (
+                    <>
+                      <Upload size={16} />
+                      {imageFile ? "Uploading & Saving..." : "Saving..."}
+                    </>
+                  ) : (
+                    <>
+                      <Save size={16} />
+                      Save Defect
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -576,12 +755,43 @@ function DefectManagement() {
               </p>
             </div>
 
-            <button
-              className="dm-close-button"
-              onClick={() => setSelectedDefect(null)}
-            >
-              Close Details
-            </button>
+            {selectedDefect.image_url && (
+              <div className="dm-detail-description dm-saved-image">
+                <span>Defect Photo</span>
+                <a
+                  href={selectedDefect.image_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <img
+                    src={selectedDefect.image_url}
+                    alt={`Defect ${selectedDefect.id}`}
+                  />
+                  <small>Open original photo</small>
+                </a>
+              </div>
+            )}
+
+            <div className="dm-detail-actions">
+              <button
+                type="button"
+                className="dm-delete-button"
+                onClick={() => handleDeleteDefect(selectedDefect)}
+                disabled={deletingId === selectedDefect.id}
+              >
+                <Trash2 size={15} />
+                {deletingId === selectedDefect.id
+                  ? "Deleting..."
+                  : "Delete Defect"}
+              </button>
+
+              <button
+                className="dm-close-button"
+                onClick={() => setSelectedDefect(null)}
+              >
+                Close Details
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -590,4 +800,3 @@ function DefectManagement() {
 }
 
 export default DefectManagement;
-

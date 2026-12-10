@@ -36,17 +36,28 @@
   margin: 0;
 }
 
-.qi-refresh {
+.qi-heading-actions {
   display: flex;
   align-items: center;
+  gap: 10px;
+}
+
+.qi-refresh,
+.qi-add-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   gap: 9px;
   padding: 11px 16px;
-  border: 1px solid #dce4ef;
   border-radius: 9px;
-  background: white;
-  color: #34445c;
   font-weight: 650;
   cursor: pointer;
+}
+
+.qi-refresh {
+  border: 1px solid #dce4ef;
+  background: white;
+  color: #34445c;
 }
 
 .qi-refresh:hover {
@@ -56,6 +67,17 @@
 .qi-refresh:disabled {
   opacity: 0.65;
   cursor: wait;
+}
+
+.qi-add-button {
+  border: 1px solid #2878ec;
+  background: #2878ec;
+  color: white;
+}
+
+.qi-add-button:hover,
+.qi-save-button:hover {
+  background: #1764d2;
 }
 
 .qi-stats {
@@ -162,15 +184,11 @@
   letter-spacing: 0.5px;
 }
 
-.qi-live i,
-.qi-summary-icon {
-  background: #e5f8f0;
-}
-
 .qi-live i {
   height: 7px;
   width: 7px;
   border-radius: 50%;
+  background: #e5f8f0;
 }
 
 .qi-toolbar {
@@ -223,7 +241,7 @@
 .qi-table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 950px;
+  min-width: 1050px;
 }
 
 .qi-table thead {
@@ -324,22 +342,48 @@
   background: #fff6e7;
 }
 
-.qi-view {
+.qi-action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qi-view,
+.qi-edit,
+.qi-delete {
   display: grid;
   place-items: center;
   height: 31px;
   width: 31px;
   border: 1px solid #e4eaf2;
   background: white;
-  color: #5d6d83;
   border-radius: 7px;
   cursor: pointer;
+}
+
+.qi-view {
+  color: #5d6d83;
 }
 
 .qi-view:hover {
   background: #edf4ff;
   color: #2878ec;
-  border-color: #cfe0fa;
+}
+
+.qi-edit {
+  color: #2878ec;
+}
+
+.qi-edit:hover {
+  background: #edf4ff;
+}
+
+.qi-delete {
+  color: #d65d5d;
+}
+
+.qi-delete:hover {
+  background: #fff0ef;
 }
 
 .qi-table-footer {
@@ -387,6 +431,7 @@
   display: grid;
   place-items: center;
   color: #159b76;
+  background: #e5f8f0;
   border-radius: 10px;
 }
 
@@ -402,16 +447,26 @@
   line-height: 1.7;
 }
 
-.qi-error {
+.qi-error,
+.qi-success {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 15px;
   margin-bottom: 18px;
-  border: 1px solid #f3d4c9;
   border-radius: 10px;
+}
+
+.qi-error {
+  border: 1px solid #f3d4c9;
   background: #fff8f5;
   color: #c16b45;
+}
+
+.qi-success {
+  border: 1px solid #c8eadb;
+  background: #f2fbf6;
+  color: #16865e;
 }
 
 .qi-error p {
@@ -419,14 +474,15 @@
   font-size: 12px;
 }
 
-.qi-error button {
+.qi-error button,
+.qi-success button {
   margin-left: auto;
-  border: 1px solid #edc8b9;
+  border: 1px solid currentColor;
   border-radius: 7px;
   padding: 7px 12px;
   background: white;
-  color: #b65c37;
   cursor: pointer;
+  color: inherit;
 }
 
 .qi-modal-overlay {
@@ -438,15 +494,22 @@
   justify-content: center;
   padding: 20px;
   background: rgba(15, 27, 44, 0.55);
+  overflow-y: auto;
 }
 
 .qi-modal {
   width: 100%;
   max-width: 540px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
   background: white;
   border-radius: 15px;
   padding: 24px;
   box-shadow: 0 20px 70px rgba(0, 0, 0, 0.2);
+}
+
+.qi-form-modal {
+  max-width: 650px;
 }
 
 .qi-modal-heading {
@@ -477,6 +540,11 @@
   height: 34px;
   border-radius: 8px;
   cursor: pointer;
+}
+
+.qi-modal-heading button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .qi-detail-grid {
@@ -512,16 +580,126 @@
   line-height: 1.6;
 }
 
-.qi-close-button {
-  width: 100%;
-  padding: 12px;
+.qi-detail-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
   margin-top: 25px;
-  border: none;
+  flex-wrap: wrap;
+}
+
+.qi-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 17px;
+}
+
+.qi-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #536176;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.qi-form-grid input,
+.qi-form-grid select,
+.qi-form-grid textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #dfe6ef;
   border-radius: 8px;
-  color: white;
-  background: #2878ec;
+  background: white;
+  color: #27364c;
+  outline: none;
+  font: inherit;
+  font-size: 12px;
+}
+
+.qi-form-grid input:focus,
+.qi-form-grid select:focus,
+.qi-form-grid textarea:focus {
+  border-color: #2878ec;
+  box-shadow: 0 0 0 3px rgba(40, 120, 236, 0.1);
+}
+
+.qi-form-grid textarea {
+  resize: vertical;
+}
+
+.qi-form-full {
+  grid-column: 1 / -1;
+}
+
+.qi-form-hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 17px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f4f7fc;
+  color: #2878ec;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.qi-form-hint span {
+  color: #7d899a;
+  font-weight: 500;
+}
+
+.qi-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.qi-cancel-button,
+.qi-save-button,
+.qi-delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-radius: 8px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.qi-cancel-button {
+  border: 1px solid #dce4ef;
+  background: white;
+  color: #536176;
+}
+
+.qi-save-button {
+  border: 1px solid #2878ec;
+  background: #2878ec;
+  color: white;
+}
+
+.qi-delete-button {
+  border: 1px solid #d65d5d;
+  background: #fff0ef;
+  color: #c34d4d;
+}
+
+.qi-cancel-button:disabled,
+.qi-save-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.qi-form-warning {
+  margin: 13px 0 0;
+  color: #c16b45;
+  font-size: 12px;
 }
 
 .qi-spin {
@@ -547,10 +725,19 @@
 
   .qi-heading {
     align-items: flex-start;
+    flex-direction: column;
   }
 
   .qi-heading h2 {
     font-size: 23px;
+  }
+
+  .qi-heading-actions {
+    width: 100%;
+  }
+
+  .qi-heading-actions button {
+    flex: 1;
   }
 
   .qi-stats {
@@ -595,5 +782,41 @@
 
   .qi-summary {
     padding: 15px;
+  }
+
+  .qi-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .qi-form-full {
+    grid-column: auto;
+  }
+
+  .qi-form-hint {
+    flex-direction: column;
+  }
+
+  .qi-form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .qi-form-actions button {
+    width: 100%;
+  }
+
+  .qi-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .qi-detail-full {
+    grid-column: auto;
+  }
+
+  .qi-detail-actions {
+    flex-direction: column;
+  }
+
+  .qi-detail-actions button {
+    width: 100%;
   }
 }

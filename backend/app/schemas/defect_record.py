@@ -11,6 +11,7 @@ class DefectRecordCreate(BaseModel):
     root_cause: str | None = Field(default=None, max_length=500)
     corrective_action: str | None = Field(default=None, max_length=500)
     status: str = Field(..., min_length=1, max_length=30)
+    image_url: str | None = Field(default=None, max_length=1000)
 
 
 class DefectRecordUpdate(BaseModel):
@@ -21,6 +22,7 @@ class DefectRecordUpdate(BaseModel):
     root_cause: str | None = Field(default=None, max_length=500)
     corrective_action: str | None = Field(default=None, max_length=500)
     status: str | None = Field(default=None, min_length=1, max_length=30)
+    image_url: str | None = Field(default=None, max_length=1000)
 
 
 class DefectRecordResponse(BaseModel):
@@ -32,7 +34,9 @@ class DefectRecordResponse(BaseModel):
     root_cause: str | None = None
     corrective_action: str | None = None
     status: str
+    image_url: str | None = None
     reported_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
 

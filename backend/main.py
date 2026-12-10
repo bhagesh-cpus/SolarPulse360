@@ -1,8 +1,13 @@
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 
-# API Routers
+from app.core.dependencies import get_current_user
+
+# Authentication Router
+from app.routers.auth import router as auth_router
+
+# SolarPulse 360 API Routers
 from app.routers.production_lines import router as production_lines_router
 from app.routers.products import router as products_router
 from app.routers.production_batches import router as production_batches_router
@@ -14,7 +19,6 @@ from app.routers.equipment import router as equipment_router
 from app.routers.maintenance_records import router as maintenance_records_router
 
 
-# FastAPI Application
 app = FastAPI(
     title="SolarPulse 360",
     description="Solar Manufacturing Execution, Quality and Intelligence Platform",
@@ -36,19 +40,58 @@ app.add_middleware(
 )
 
 
-# Register API Routers
-app.include_router(production_lines_router)
-app.include_router(products_router)
-app.include_router(production_batches_router)
-app.include_router(production_records_router)
-app.include_router(quality_inspections_router)
-app.include_router(defect_records_router)
-app.include_router(inventory_router)
-app.include_router(equipment_router)
-app.include_router(maintenance_records_router)
+# Public Authentication APIs
+app.include_router(auth_router)
 
 
-# Home API
+# Protected SolarPulse 360 APIs
+app.include_router(
+    production_lines_router,
+    dependencies=[Depends(get_current_user)]
+)
+
+app.include_router(
+    products_router,
+    dependencies=[Depends(get_current_user)]
+)
+
+app.include_router(
+    production_batches_router,
+    dependencies=[Depends(get_current_user)]
+)
+
+app.include_router(
+    production_records_router,
+    dependencies=[Depends(get_current_user)]
+)
+
+app.include_router(
+    quality_inspections_router,
+    dependencies=[Depends(get_current_user)]
+)
+
+app.include_router(
+    defect_records_router,
+    dependencies=[Depends(get_current_user)]
+)
+
+app.include_router(
+    inventory_router,
+    dependencies=[Depends(get_current_user)]
+)
+
+app.include_router(
+    equipment_router,
+    dependencies=[Depends(get_current_user)]
+)
+
+app.include_router(
+    maintenance_records_router,
+    dependencies=[Depends(get_current_user)]
+)
+
+
+# Public Home API
 @app.get("/")
 def home():
     return {
@@ -59,7 +102,7 @@ def home():
     }
 
 
-# Health Check API
+# Public Health Check API
 @app.get("/api/health")
 def health_check():
     return {
@@ -68,6 +111,7 @@ def health_check():
         "backend": "FastAPI",
         "database": "PostgreSQL"
     }
+
 
 
 

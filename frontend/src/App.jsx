@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
@@ -132,6 +131,15 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
 
+  // Authentication states
+  const [authUser, setAuthUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  // Dashboard data
   const [lines, setLines] = useState([]);
   const [products, setProducts] = useState([]);
   const [batches, setBatches] = useState([]);
@@ -142,8 +150,109 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [apiErrors, setApiErrors] = useState([]);
 
+  // Restore login session when the application opens
   useEffect(() => {
     let mounted = true;
+
+    async function checkSession() {
+      const token = api.getToken();
+
+      if (!token) {
+        if (mounted) {
+          setAuthUser(null);
+          setAuthChecking(false);
+          setLoading(false);
+        }
+        return;
+      }
+
+      try {
+        const user = await api.getCurrentUser();
+
+        if (mounted) {
+          setAuthUser(user);
+        }
+      } catch (error) {
+        api.logout();
+
+        if (mounted) {
+          setAuthUser(null);
+          setLoginError(
+            'Your session has expired. Please log in again.'
+          );
+        }
+      } finally {
+        if (mounted) {
+          setAuthChecking(false);
+        }
+      }
+    }
+
+    checkSession();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Login function
+  async function handleLogin(event) {
+    event.preventDefault();
+
+    setLoginError('');
+    setLoginLoading(true);
+
+    try {
+      const response = await api.login(
+        loginEmail.trim(),
+        loginPassword
+      );
+
+      setAuthUser(response.user);
+      setLoginPassword('');
+      setActive('Overview');
+    } catch (error) {
+      setLoginError(
+        error.message || 'Unable to log in. Please check your details.'
+      );
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+
+  // Logout function
+  function handleLogout() {
+    api.logout();
+
+    setAuthUser(null);
+    setLoginEmail('');
+    setLoginPassword('');
+    setLoginError('');
+    setActive('Overview');
+    setMenuOpen(false);
+
+    setLines([]);
+    setProducts([]);
+    setBatches([]);
+    setProductionRecords([]);
+    setInspections([]);
+    setDefects([]);
+    setApiErrors([]);
+
+    setLoading(false);
+  }
+
+  // Load dashboard data only after successful authentication
+  useEffect(() => {
+    let mounted = true;
+
+    if (!authUser) {
+      setLoading(false);
+
+      return () => {
+        mounted = false;
+      };
+    }
 
     async function loadDashboard() {
       setLoading(true);
@@ -184,7 +293,10 @@ function App() {
           setters[index](asArray(result.value));
         } else {
           errors.push(names[index]);
-          console.error(`${names[index]} API error:`, result.reason);
+          console.error(
+            `${names[index]} API error:`,
+            result.reason
+          );
         }
       });
 
@@ -197,7 +309,7 @@ function App() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [authUser]);
 
   const productMap = Object.fromEntries(
     products.map(product => [product.id, product])
@@ -208,32 +320,38 @@ function App() {
   );
 
   const totalProduction = productionRecords.reduce(
-    (sum, record) => sum + Number(record.produced_quantity || 0),
+    (sum, record) =>
+      sum + Number(record.produced_quantity || 0),
     0
   );
 
   const goodUnits = productionRecords.reduce(
-    (sum, record) => sum + Number(record.good_quantity || 0),
+    (sum, record) =>
+      sum + Number(record.good_quantity || 0),
     0
   );
 
   const rejectedUnits = productionRecords.reduce(
-    (sum, record) => sum + Number(record.rejected_quantity || 0),
+    (sum, record) =>
+      sum + Number(record.rejected_quantity || 0),
     0
   );
 
   const inspectedUnits = inspections.reduce(
-    (sum, item) => sum + Number(item.inspected_quantity || 0),
+    (sum, item) =>
+      sum + Number(item.inspected_quantity || 0),
     0
   );
 
   const passedInspectionUnits = inspections.reduce(
-    (sum, item) => sum + Number(item.passed_quantity || 0),
+    (sum, item) =>
+      sum + Number(item.passed_quantity || 0),
     0
   );
 
   const rejectedInspectionUnits = inspections.reduce(
-    (sum, item) => sum + Number(item.rejected_quantity || 0),
+    (sum, item) =>
+      sum + Number(item.rejected_quantity || 0),
     0
   );
 
@@ -243,15 +361,18 @@ function App() {
   );
 
   const activeLines = lines.filter(
-    line => String(line.status || '').toLowerCase() === 'active'
+    line =>
+      String(line.status || '').toLowerCase() === 'active'
   ).length;
 
   const openDefects = defects.filter(
-    defect => String(defect.status || '').toLowerCase() === 'open'
+    defect =>
+      String(defect.status || '').toLowerCase() === 'open'
   );
 
   const openDefectUnits = openDefects.reduce(
-    (sum, defect) => sum + Number(defect.defect_quantity || 0),
+    (sum, defect) =>
+      sum + Number(defect.defect_quantity || 0),
     0
   );
 
@@ -269,7 +390,8 @@ function App() {
   );
 
   const totalPlanned = batches.reduce(
-    (sum, batch) => sum + Number(batch.planned_quantity || 0),
+    (sum, batch) =>
+      sum + Number(batch.planned_quantity || 0),
     0
   );
 
@@ -279,7 +401,10 @@ function App() {
     0
   );
 
-  const batchProgress = percentage(totalActual, totalPlanned);
+  const batchProgress = percentage(
+    totalActual,
+    totalPlanned
+  );
 
   const productionData = batches.map(batch => ({
     batch: batch.batch_number,
@@ -351,12 +476,234 @@ function App() {
   const statusClass = (status) => {
     const value = String(status || '').toLowerCase();
 
-    if (value === 'completed' || value === 'passed') return 'completed';
-    if (value === 'quality check' || value === 'under inspection') return 'review';
+    if (value === 'completed' || value === 'passed') {
+      return 'completed';
+    }
+
+    if (
+      value === 'quality check' ||
+      value === 'under inspection'
+    ) {
+      return 'review';
+    }
 
     return 'production';
   };
 
+  // Session loading screen
+  if (authChecking) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        display: 'grid',
+        placeItems: 'center',
+        background: '#f4f7fb',
+        color: '#243247',
+        fontFamily: 'Arial, sans-serif'
+      }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{
+            fontSize: '24px',
+            fontWeight: 700,
+            marginBottom: '10px'
+          }}>
+            SolarPulse 360
+          </div>
+
+          <p>Checking your secure session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Login screen
+  if (!authUser) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        display: 'grid',
+        placeItems: 'center',
+        padding: '24px',
+        boxSizing: 'border-box',
+        background: 'linear-gradient(135deg, #edf4ff 0%, #f7f9fc 55%, #eaf7f2 100%)',
+        fontFamily: 'Arial, sans-serif'
+      }}>
+        <div style={{
+          width: '100%',
+          maxWidth: '430px',
+          background: '#ffffff',
+          border: '1px solid #e5eaf1',
+          borderRadius: '18px',
+          padding: '36px',
+          boxSizing: 'border-box',
+          boxShadow: '0 18px 55px rgba(31, 52, 83, 0.10)'
+        }}>
+          <div style={{
+            width: '52px',
+            height: '52px',
+            borderRadius: '14px',
+            background: '#eaf2ff',
+            color: '#2878ec',
+            display: 'grid',
+            placeItems: 'center',
+            marginBottom: '20px'
+          }}>
+            <Sun size={28} />
+          </div>
+
+          <div style={{
+            color: '#17263c',
+            fontSize: '26px',
+            fontWeight: 750,
+            letterSpacing: '-0.5px'
+          }}>
+            SolarPulse <span style={{ color: '#2878ec' }}>360</span>
+          </div>
+
+          <p style={{
+            color: '#718096',
+            fontSize: '12px',
+            letterSpacing: '1.2px',
+            fontWeight: 700,
+            marginTop: '7px'
+          }}>
+            MANUFACTURING INTELLIGENCE
+          </p>
+
+          <h2 style={{
+            color: '#1e293b',
+            fontSize: '22px',
+            margin: '30px 0 8px'
+          }}>
+            Welcome back
+          </h2>
+
+          <p style={{
+            color: '#64748b',
+            fontSize: '14px',
+            margin: '0 0 24px',
+            lineHeight: 1.5
+          }}>
+            Sign in to access your manufacturing workspace.
+          </p>
+
+          <form onSubmit={handleLogin}>
+            <label
+              htmlFor="solar-login-email"
+              style={{
+                display: 'block',
+                color: '#334155',
+                fontSize: '13px',
+                fontWeight: 650,
+                marginBottom: '8px'
+              }}
+            >
+              Email address
+            </label>
+
+            <input
+              id="solar-login-email"
+              type="email"
+              value={loginEmail}
+              onChange={event => setLoginEmail(event.target.value)}
+              placeholder="Enter your email"
+              autoComplete="username"
+              required
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                border: '1px solid #dbe2ea',
+                borderRadius: '9px',
+                padding: '13px 14px',
+                fontSize: '14px',
+                marginBottom: '18px',
+                outlineColor: '#2878ec'
+              }}
+            />
+
+            <label
+              htmlFor="solar-login-password"
+              style={{
+                display: 'block',
+                color: '#334155',
+                fontSize: '13px',
+                fontWeight: 650,
+                marginBottom: '8px'
+              }}
+            >
+              Password
+            </label>
+
+            <input
+              id="solar-login-password"
+              type="password"
+              value={loginPassword}
+              onChange={event => setLoginPassword(event.target.value)}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              required
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                border: '1px solid #dbe2ea',
+                borderRadius: '9px',
+                padding: '13px 14px',
+                fontSize: '14px',
+                marginBottom: '18px',
+                outlineColor: '#2878ec'
+              }}
+            />
+
+            {loginError && (
+              <div
+                role="alert"
+                style={{
+                  color: '#b42318',
+                  background: '#fff1f0',
+                  border: '1px solid #ffd4d0',
+                  borderRadius: '8px',
+                  padding: '11px 12px',
+                  fontSize: '13px',
+                  marginBottom: '16px'
+                }}
+              >
+                {loginError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loginLoading}
+              style={{
+                width: '100%',
+                border: 'none',
+                borderRadius: '9px',
+                padding: '14px',
+                background: loginLoading ? '#8fb6ee' : '#2878ec',
+                color: '#ffffff',
+                fontSize: '15px',
+                fontWeight: 700,
+                cursor: loginLoading ? 'wait' : 'pointer'
+              }}
+            >
+              {loginLoading ? 'Signing in...' : 'Sign in securely'}
+            </button>
+          </form>
+
+          <p style={{
+            color: '#94a3b8',
+            fontSize: '12px',
+            textAlign: 'center',
+            margin: '22px 0 0'
+          }}>
+            Secure access to SolarPulse 360
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Main dashboard
   return (
     <div className="app">
       {menuOpen && (
@@ -445,14 +792,29 @@ function App() {
           </button>
 
           <div className="user-profile">
-            <div className="avatar">BA</div>
-
-            <div>
-              <strong>Bhagesh</strong>
-              <small>Administrator</small>
+            <div className="avatar">
+              {(authUser.full_name || 'U').slice(0, 2).toUpperCase()}
             </div>
 
-            <MoreHorizontal size={20} />
+            <div>
+              <strong>{authUser.full_name}</strong>
+              <small>{authUser.role}</small>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Log out"
+              aria-label="Log out"
+              style={{
+                border: 'none',
+                background: 'transparent',
+                cursor: 'pointer',
+                color: 'inherit'
+              }}
+            >
+              <MoreHorizontal size={20} />
+            </button>
           </div>
         </div>
       </aside>
@@ -492,14 +854,29 @@ function App() {
             </button>
 
             <div className="header-user">
-              <div className="avatar">BA</div>
-
-              <div>
-                <strong>Bhagesh</strong>
-                <small>Admin</small>
+              <div className="avatar">
+                {(authUser.full_name || 'U').slice(0, 2).toUpperCase()}
               </div>
 
-              <ChevronDown size={15} />
+              <div>
+                <strong>{authUser.full_name}</strong>
+                <small>{authUser.role}</small>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Log out"
+                aria-label="Log out"
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  cursor: 'pointer',
+                  color: 'inherit'
+                }}
+              >
+                <ChevronDown size={15} />
+              </button>
             </div>
           </div>
         </header>
@@ -513,7 +890,9 @@ function App() {
                   LIVE MANUFACTURING OVERVIEW
                 </div>
 
-                <h2>Good evening, Bhagesh <span>👋</span></h2>
+                <h2>
+                  Good evening, {authUser.full_name} <span>👋</span>
+                </h2>
 
                 <p>
                   Real-time manufacturing information from your SolarPulse 360 database.
@@ -974,13 +1353,3 @@ function App() {
 }
 
 export default App;
-
-
-
-
-
-
-
-
-
-
